@@ -11,9 +11,18 @@ def facebook():
     page=meta('61598214063582',fields='followers_count,fan_count')
     data['fb']={'followers':page['followers_count'],'likes':page.get('fan_count'),'at':now}
 def instagram():
+    token=os.environ['IG_ACCESS_TOKEN'].strip()
+    base='https://graph.facebook.com/v25.0/'
     def api(endpoint,**params):
-        return get('https://graph.instagram.com/v25.0/'+endpoint,os.environ['IG_ACCESS_TOKEN'],**params)
-    user=api('me',fields='id,username,followers_count')
+        return get(base+endpoint,token,**params)
+    try:
+        user=api('17841453334262491',fields='id,username,followers_count')
+    except http.HTTPError as exc:
+        if exc.code not in (400,401,403):raise
+        error=json.loads(exc.read()).get('error',{})
+        print('Unified login API status:', exc.code, 'code:', int(error.get('code',0)), 'subcode:',int(error.get('error_subcode',0)))
+        base='https://graph.instagram.com/v25.0/'
+        user=api('me',fields='id,username,followers_count')
     ig=user['id']
     if user['username'].lower()!='nodepark.ai':raise ValueError()
     result={'followers':user['followers_count'],'at':now}
