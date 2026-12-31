@@ -57,8 +57,8 @@ const episodes=[
 const destination=e=>'#watch/'+e.id;
 const titleOf=e=>tr(e.ko,e.en);
 function openEpisode(e){
- if(!e.url){show(0,e.frame||0);q('#title').textContent=titleOf(e);return}
- if(!/\.mp4($|[?#])/i.test(e.url)){location.assign(e.url);return}
+ if(!e.url){show(0,0);q('#title').textContent=titleOf(e);return}
+ if(!/\.mp4($|[?#])/i.test(e.url)){location.replace(e.url);return}
  video.poster=e.poster||'';video.src=e.url;show(1);q('#title').textContent=titleOf(e)
 }
 function routeEpisode(){
@@ -67,6 +67,7 @@ function routeEpisode(){
  series(e.group);q('#series').scrollIntoView();openEpisode(e)
 }
 function visit(e){
+ if(e.url.startsWith('https://')){location.assign(e.url);return}
  if(location.hash!==destination(e))history.pushState(null,'',destination(e));
  openEpisode(e)
 }
@@ -79,7 +80,7 @@ function series(k){
  const grid=q('#works');grid.replaceChildren();
  for(const e of episodes.filter(x=>x.group===k)){
  const card=document.createElement('div');card.className='work';
- const link=document.createElement('a');link.href=destination(e);link.style.display='block';
+ const link=document.createElement('a');link.href=e.url.startsWith('https://')?e.url:destination(e);link.style.display='block';
  link.innerHTML='<span class="thumb">'+(e.poster?'':art(e.frame||0))+'<span class="center">'+(e.url?'▶':'↗')+'</span></span><span class="legend"></span>';
  if(e.poster)link.firstChild.style.background='url("'+e.poster+'") center 47% / cover';
  link.lastChild.textContent=e.no+' · '+titleOf(e);
@@ -100,6 +101,7 @@ function pauseLabel(){pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('a
 pause.onclick=()=>{paused=!paused;pauseLabel()};
 setInterval(()=>{if(!paused&&!document.hidden&&!dlg.open&&!q('.hero').matches(':hover')&&!q('#heroOpen').matches(':focus'))hero(1)},3500);
 const translations={
+'준비 중입니다.':'Coming soon.','Newtake 크리에이터':'Newtake Creator','윤설 시리즈와 제작 과정을 릴스로 소개합니다.':'Watch Yunseol and behind-the-scenes Reels.',
 '{lead} 시리즈':'{lead} Series','그 외 작품':'Other Works','인스타그램 · 노드팍':'Instagram · Node Park','{lead}':'{lead}','실사 시리즈':'Live-action series','제작 중':'In production',
 '눈동자가 얼음빛으로 변하면 {lead}의 염력이 깨어납니다. 첫 에피소드와 촬영 뒷이야기를 릴스로 선보일 예정입니다.':'When her eyes turn ice blue, {lead} can move objects with her mind. Watch for her first episode and behind-the-scenes Reels.',
 'X · 노드팍':'X · Node Park','1만':'10K','팔로워 달성':'Followers reached','달성 시점':'Milestone date',
@@ -126,10 +128,45 @@ function language(value){
  en=value;root.lang=en?'en':'ko';q('#lang').textContent=en?'한국어':'EN';
  for(const [node,ko,eng] of texts)node.data=tr(ko,eng);
  titles[0]=tr('주차장의 이변','Parking Shift');
- hero(0);series(selected);pauseLabel();
+ hero(0);series(selected);pauseLabel();metrics();
  try{localStorage.npLang=root.lang}catch{}
 }
 q('#lang').onclick=()=>language(!en);
-let lang;try{lang=localStorage.npLang}catch{}language(lang?lang==='en':navigator.language.startsWith('en'));
+let snapshot={};let lang;try{lang=localStorage.npLang}catch{}language(lang?lang==='en':navigator.language.startsWith('en'));
 
-if(location.hash.startsWith('#watch/'))routeEpisode();
+if(location.hash==='#watch/ink-break')routeEpisode();
+function metrics(){
+ const labels={followers:['팔로워','Followers'],views:['릴스 총조회','Reel views'],avg:['편당 평균','Avg. views'],posts:['게시물','Posts'],likes:['좋아요','Likes']};
+ ['ig','x','fb'].forEach((key,i)=>{
+ const block=all('.social .numbers')[i],m=snapshot[key];if(!block)return;
+ block.replaceChildren();
+ if(!m){block.textContent=tr('통계 연결 준비 중','Insights pending');return}
+ for(const field of [['followers','views','avg'],['followers','posts'],['followers','likes']][i]){
+ let div=document.createElement('div'),b=document.createElement('b');
+ b.textContent=Number.isFinite(m[field])?m[field].toLocaleString(en?'en-US':'ko-KR'):'—';div.append(b,tr(...labels[field]));block.append(div)
+ }
+ const note=document.createElement('small');
+ note.textContent=(key==='ig'?tr('릴스 '+m.count+'편 중 '+m.sampled+'편 집계 · ',m.sampled+' of '+m.count+' Reels · '):'')+new Date(m.at).toLocaleString(en?'en-US':'ko-KR',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'short'})+' KST';block.append(note)
+ })
+}
+async function sync(initial){
+ try{
+ const res=await fetch('https://raw.githubusercontent.com/NodePark/nodepark.github.io/main/channels.json?t='+Math.floor(Date.now()/300000),{signal:AbortSignal.timeout(4500)});
+ if(!res.ok)throw Error();
+ const next=await res.json();
+ const changed=JSON.stringify(next.episodes)!==JSON.stringify(snapshot.episodes);
+ snapshot=next;metrics();
+ if(changed){
+ episodes.splice(2);episodes[0].url='';
+ for(const [num,url] of Object.entries(next.episodes||{})){
+ if(!/^[1-9]\d{0,2}$/.test(num)||!/^https:\/\/www\.instagram\.com\/(reel|p)\/[\w-]+\/?$/.test(url))continue;
+ if(num==='1'){episodes[0].url=url;continue}
+ const no=num.padStart(2,'0');
+ episodes.push({id:'yunseol-'+no,group:0,no:'EP. '+no,ko:'{lead} '+num+'화',en:'{lead} Episode '+num,url,frame:(num-1)%8})
+ }
+ hero(0);series(selected)
+ }
+ }catch{}
+ if(initial&&location.hash.startsWith('#watch/')&&location.hash!=='#watch/ink-break'&&!dlg.open)routeEpisode()
+}
+sync(true);setInterval(()=>{if(!document.hidden)sync(false)},300000);

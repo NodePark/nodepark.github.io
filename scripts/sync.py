@@ -1,0 +1,48 @@
+import json,os,urllib.request as http,urllib.parse as url,re,datetime,pathlib
+path=pathlib.Path("channels.json")
+data=json.loads(path.read_text())
+now=datetime.datetime.now(datetime.timezone.utc).isoformat()
+def get(endpoint,token,**params):
+    request=http.Request(endpoint+'?'+url.urlencode(params),headers={'Authorization':'Bearer '+token})
+    with http.urlopen(request,timeout=15) as response:return json.load(response)
+def meta(endpoint,**params):
+    return get('https://graph.facebook.com/v25.0/'+endpoint,os.environ['META_PAGE_TOKEN'],**params)
+def facebook():
+    page=meta('61598214063582',fields='followers_count,fan_count')
+    data['fb']={'followers':page['followers_count'],'likes':page.get('fan_count'),'at':now}
+def instagram():
+    ig=meta('61598214063582',fields='instagram_business_account')['instagram_business_account']['id']
+    user=meta(ig,fields='username,followers_count')
+    if user['username'].lower()!='nodepark.ai':raise ValueError()
+    result={'followers':user['followers_count'],'at':now}
+    after={}; seen=set();views=[];episodes={};count=0
+    while True:
+        page=meta(ig+'/media',fields='id,media_product_type,caption,permalink,timestamp',limit=50,**after)
+        for item in page['data']:
+            if item.get('media_product_type')!='REELS' or item['id'] in seen:continue
+            seen.add(item['id']);count+=1
+            match=re.search(r'(?<![가-힣])#?윤설(?:\s*시리즈)?[ _#·-]*(?:EP\.?\s*0*([1-9]\d{0,2})|0*([1-9]\d{0,2})\s*화)(?!\d)',item.get('caption') or '',re.I)
+            if match and re.fullmatch(r'https://www\.instagram\.com/(?:reel|p)/[\w-]+/?',item['permalink']):
+                episodes.setdefault(str(int(match[1] or match[2])),item['permalink'])
+            try:
+                v=meta(item['id']+'/insights',metric='views')['data'][0]['values'][0]['value']
+                if type(v)==int and v>=0:views.append(v)
+            except Exception:pass
+        if not page.get('paging',{}).get('next'):break
+        cursor=page['paging']['cursors']['after']
+        if cursor==after.get('after'):raise ValueError()
+        after={'after':cursor}
+    result.update(count=count,sampled=len(views),views=sum(views) if views else None,avg=round(sum(views)/len(views)) if views else None)
+    data.update(ig=result,episodes=episodes)
+def twitter():
+    x=get('https://api.x.com/2/users/by/username/Node_Park',os.environ['X_BEARER_TOKEN'],**{'user.fields':'public_metrics'})['data']['public_metrics']
+    data['x']={'followers':x['followers_count'],'posts':x['tweet_count'],'at':now}
+if __name__=='__main__':
+    failures=[]
+    for fn,key in [(facebook,'META_PAGE_TOKEN'),(instagram,'META_PAGE_TOKEN'),(twitter,'X_BEARER_TOKEN')]:
+        if not os.getenv(key) or fn==twitter and os.getenv('ENABLE_X')!='true':continue
+        try:fn()
+        except Exception as exc:
+            failures.append(fn.__name__);print('::warning::',fn.__name__,type(exc).__name__,getattr(exc,'code',''))
+    path.write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n')
+    if failures: print('Unavailable:',failures)
