@@ -1,7 +1,7 @@
 name: Studio channel sync
 on:
   push:
-    paths: ['.github/workflows/channels.yml']
+    paths: ['.github/workflows/channels.yml', 'scripts/sync.py']
     branches: [main]
   workflow_dispatch:
   schedule:
@@ -33,6 +33,18 @@ jobs:
           X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
           ENABLE_X: ${{ vars.ENABLE_X }}
         run: python3 scripts/sync.py
+      - name: Verify Instagram refresh
+        if: steps.instagram.outputs.available == 'true'
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          before=json.loads(subprocess.check_output(['git','show','HEAD:channels.json']))
+          current=json.load(open('channels.json')).get('ig',{})
+          if current.get('at') == before.get('ig',{}).get('at'):
+              print('::warning::Instagram did not refresh')
+          else:
+              print('Instagram snapshot refreshed')
+          PY
       - name: Save public snapshot
         run: |
           if ! git diff --quiet -- channels.json; then
