@@ -1,5 +1,8 @@
 name: Studio channel sync
 on:
+  push:
+    paths: ['.github/workflows/channels.yml']
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '7,22,37,52 * * * *'
@@ -11,6 +14,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
+      - name: Check Instagram token availability
+        id: instagram
+        env:
+          TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Instagram token unavailable
+        if: steps.instagram.outputs.available != 'true'
+        run: echo "::warning::IG_ACCESS_TOKEN is unavailable"
       - uses: actions/checkout@v4
       - name: Refresh public metrics and episode links
         env:
