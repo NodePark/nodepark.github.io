@@ -11,13 +11,15 @@ def facebook():
     page=meta('61598214063582',fields='followers_count,fan_count')
     data['fb']={'followers':page['followers_count'],'likes':page.get('fan_count'),'at':now}
 def instagram():
-    ig=meta('61598214063582',fields='instagram_business_account')['instagram_business_account']['id']
-    user=meta(ig,fields='username,followers_count')
+    def api(endpoint,**params):
+        return get('https://graph.instagram.com/v25.0/'+endpoint,os.environ['IG_ACCESS_TOKEN'],**params)
+    user=api('me',fields='id,username,followers_count')
+    ig=user['id']
     if user['username'].lower()!='nodepark.ai':raise ValueError()
     result={'followers':user['followers_count'],'at':now}
     after={}; seen=set();views=[];episodes={};count=0
     while True:
-        page=meta(ig+'/media',fields='id,media_product_type,caption,permalink,timestamp',limit=50,**after)
+        page=api(ig+'/media',fields='id,media_product_type,caption,permalink,timestamp',limit=50,**after)
         for item in page['data']:
             if item.get('media_product_type')!='REELS' or item['id'] in seen:continue
             seen.add(item['id']);count+=1
@@ -25,13 +27,14 @@ def instagram():
             if match and re.fullmatch(r'https://www\.instagram\.com/(?:reel|p)/[\w-]+/?',item['permalink']):
                 episodes.setdefault(str(int(match[1] or match[2])),item['permalink'])
             try:
-                v=meta(item['id']+'/insights',metric='views')['data'][0]['values'][0]['value']
+                v=api(item['id']+'/insights',metric='views')['data'][0]['values'][0]['value']
                 if type(v)==int and v>=0:views.append(v)
             except Exception:pass
         if not page.get('paging',{}).get('next'):break
         cursor=page['paging']['cursors']['after']
         if cursor==after.get('after'):raise ValueError()
         after={'after':cursor}
+    if count and not views:print('::warning::No Reel insights available. Check Instagram insights permission.')
     result.update(count=count,sampled=len(views),views=sum(views) if views else None,avg=round(sum(views)/len(views)) if views else None)
     data.update(ig=result,episodes=episodes)
 def twitter():
@@ -39,7 +42,7 @@ def twitter():
     data['x']={'followers':x['followers_count'],'posts':x['tweet_count'],'at':now}
 if __name__=='__main__':
     failures=[]
-    for fn,key in [(facebook,'META_PAGE_TOKEN'),(instagram,'META_PAGE_TOKEN'),(twitter,'X_BEARER_TOKEN')]:
+    for fn,key in [(facebook,'META_PAGE_TOKEN'),(instagram,'IG_ACCESS_TOKEN'),(twitter,'X_BEARER_TOKEN')]:
         if not os.getenv(key) or fn==twitter and os.getenv('ENABLE_X')!='true':continue
         try:fn()
         except Exception as exc:
