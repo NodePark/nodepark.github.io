@@ -43,19 +43,53 @@ const english=['The yellow coupe','Face to face','The stranger','A floating key'
 function hero(d){
  slide=(slide+d+3)%3;
  const film=slide===2;
- q('#heroOpen').innerHTML=(film?'<span class="pic ink"></span>':art(slide?5:4))+'<span class="center">'+(film?'▶':'↗')+'</span><span class="cap"><small>'+tr(film?'수묵 애니메이션':'{lead} 시리즈',film?'Ink animation':'{lead} series')+'</small><strong>'+(film?'Ink Break':titles[0])+'</strong>'+ (film?tr('25초 · 영상 재생','25s · Play film'):tr('EP. 01 · 스틸컷 보기','EP. 01 · View stills'))+'</span>';
+ q('#heroOpen').innerHTML=(film?'<span class="pic ink"></span>':art(slide?5:4))+'<span class="center">'+(film?'▶':'↗')+'</span><span class="cap"><small>'+tr(film?'수묵 애니메이션':'{lead} 시리즈',film?'Ink animation':'{lead} series')+'</small><strong>'+(film?'Ink Break':titles[0])+'</strong>'+ (film?tr('25초 · 영상 재생','25s · Play film'):(episodes[0].url?tr('EP. 01 · 영상 재생','EP. 01 · Play video'):tr('EP. 01 · 스틸컷 보기','EP. 01 · View stills')))+'</span>';
  q('.controls span').innerHTML=[0,1,2].map(n=>'<i class="'+(n===slide?'active':'')+'"></i>').join('')
 }
-q('#heroOpen').onclick=()=>show(+(slide===2),slide?5:4);
+q('#heroOpen').onclick=()=>visit(episodes[slide===2?1:0]);
 all('.controls button').forEach((b,n)=>b.onclick=()=>hero(n?1:-1));
 function swipe(el,fn){let x;el.ontouchstart=e=>x=e.touches[0].clientX;el.ontouchend=e=>{let dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>45)fn(dx<0?1:-1)}}
 swipe(q('.hero'),hero);swipe(q('#gallery'),move);
+const episodes=[
+ {id:'yunseol-01',group:0,no:'EP. 01',ko:'주차장의 이변',en:'Parking Shift',url:'',frame:4},
+ {id:'ink-break',group:1,no:'00:25',ko:'Ink Break',en:'Ink Break',url:'ink.mp4',poster:'ink.jpg'}
+];
+const destination=e=>'#watch/'+e.id;
+const titleOf=e=>tr(e.ko,e.en);
+function openEpisode(e){
+ if(!e.url){show(0,e.frame||0);q('#title').textContent=titleOf(e);return}
+ if(!/\.mp4($|[?#])/i.test(e.url)){location.assign(e.url);return}
+ video.poster=e.poster||'';video.src=e.url;show(1);q('#title').textContent=titleOf(e)
+}
+function routeEpisode(){
+ const e=episodes.find(x=>destination(x)===location.hash);
+ if(!e){if(dlg.open)dlg.close();return}
+ series(e.group);q('#series').scrollIntoView();openEpisode(e)
+}
+function visit(e){
+ if(location.hash!==destination(e))history.pushState(null,'',destination(e));
+ openEpisode(e)
+}
+window.addEventListener('hashchange',routeEpisode);
+dlg.onclose=()=>{video.pause();if(location.hash.startsWith('#watch/'))history.replaceState(null,'','#series')};
 function series(k){
  selected=k;
  all('.tabs button').forEach((b,n)=>b.setAttribute('aria-pressed',n===k));
- q('#synopsis').innerHTML=k?tr('<p>흰 검을 든 검객과 먹물로 빚어진 용이 한지 위에서 맞붙습니다.</p>','<p>A swordswoman faces a dragon made of ink on Korean paper.</p>'):tr('<p>{lead}은 손끝으로 물건을 움직입니다. 염력을 쓸 때마다 갈색 눈동자가 얼음빛으로 변합니다.</p><p><b>EP. 01　주차장의 이변</b> · 주차 두 칸을 차지한 슈퍼카가 공중에 떠오릅니다.</p><small>제작 중 · 스틸컷을 누르면 크게 볼 수 있습니다.</small>','<p>{lead}’s brown eyes turn ice blue when she moves objects with her mind.</p><p><b>EP. 01　Parking Shift</b> · A coupe parked across two spaces rises into the air.</p><small>In production · Select a still to enlarge it.</small>');
- q('#works').innerHTML=(k?[0]:frames).map((_,n)=>'<button class="work"><span class="thumb '+(k?'ink':'')+'">'+(k?'':art(n))+'<span class="center">'+(k?'▶':'↗')+'</span></span><span class="legend">'+(k?'Ink Break':(en?english:labels)[n])+'<span>'+(k?'▶ 00:25':'STILL 0'+(n+1))+'</span></span></button>').join('');
- all('#works button').forEach((b,n)=>b.onclick=()=>show(k,n))
+ q('#synopsis').textContent=k?tr('흰 검을 든 검객과 먹물로 빚어진 용이 한지 위에서 맞붙습니다.','A swordswoman faces a dragon made of ink on Korean paper.'):tr('{lead}은 손끝으로 물건을 움직입니다. 염력을 쓸 때마다 갈색 눈동자가 얼음빛으로 변합니다.','{lead}’s brown eyes turn ice blue when she moves objects with her mind.');
+ const grid=q('#works');grid.replaceChildren();
+ for(const e of episodes.filter(x=>x.group===k)){
+ const card=document.createElement('div');card.className='work';
+ const link=document.createElement('a');link.href=destination(e);link.style.display='block';
+ link.innerHTML='<span class="thumb">'+(e.poster?'':art(e.frame||0))+'<span class="center">'+(e.url?'▶':'↗')+'</span></span><span class="legend"></span>';
+ if(e.poster)link.firstChild.style.background='url("'+e.poster+'") center 47% / cover';
+ link.lastChild.textContent=e.no+' · '+titleOf(e);
+ link.onclick=ev=>{if(!ev.ctrlKey&&!ev.metaKey&&!ev.shiftKey&&!ev.altKey){ev.preventDefault();visit(e)}};
+ const row=document.createElement('div');row.className='legend';row.style.cssText='padding-top:0;font-size:13px';
+ const status=document.createElement('span');status.textContent=e.url?tr('영상 재생','Play video'):tr('제작 중 · 스틸컷 8장','In production · 8 stills');
+ const copy=document.createElement('button');copy.textContent=tr('링크 복사','Copy link');
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(link.href);copy.textContent=tr('복사됨','Copied');setTimeout(()=>copy.textContent=tr('링크 복사','Copy link'),1600)}catch{prompt(tr('작품 링크','Work link'),link.href)}};
+ row.append(status,copy);card.append(link,row);grid.append(card)
+ }
 }
 all('[data-tab]').forEach(b=>b.onclick=()=>series(+b.dataset.tab));
 document.addEventListener('click',e=>{if(!e.target.closest('summary'))q('details').open=false});
@@ -97,3 +131,5 @@ function language(value){
 }
 q('#lang').onclick=()=>language(!en);
 let lang;try{lang=localStorage.npLang}catch{}language(lang?lang==='en':navigator.language.startsWith('en'));
+
+if(location.hash.startsWith('#watch/'))routeEpisode();
