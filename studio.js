@@ -140,6 +140,13 @@ function metrics(){
  ['ig','x','fb'].forEach((key,i)=>{
  const block=all('.social .numbers')[i],m=snapshot[key];if(!block)return;
  block.replaceChildren();
+ if(key==='x'){
+   for(const [field,value] of [['followers',tr('1.2만+','12K+')],['posts',tr('12.2만','122K')]]){
+     const item=document.createElement('div'),number=document.createElement('b');
+     number.textContent=value;item.append(number,tr(...labels[field]));block.append(item);
+   }
+   return;
+ }
  if(!m){block.textContent=tr('통계 연결 준비 중','Insights pending');return}
  for(const field of [['followers','views','avg'],['followers','posts'],['followers','likes']][i]){
  let div=document.createElement('div'),b=document.createElement('b');
