@@ -8,7 +8,8 @@ def get(endpoint,token,**params):
 def meta(endpoint,**params):
     return get('https://graph.facebook.com/v25.0/'+endpoint,os.environ['META_PAGE_TOKEN'],**params)
 def facebook():
-    page=meta('61598214063582',fields='followers_count,fan_count')
+    page=meta('me',fields='id,followers_count,fan_count')
+    if page['id']!='1442028135670817':raise ValueError('Unexpected Facebook page')
     data['fb']={'followers':page['followers_count'],'likes':page.get('fan_count'),'at':now}
 def instagram():
     token=os.environ['IG_ACCESS_TOKEN'].strip()
