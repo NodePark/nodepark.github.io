@@ -9,7 +9,7 @@ function theme(mode){
 }
 theme(root.dataset.theme||'auto');
 q("#theme").onclick=()=>theme(({auto:matchMedia('(prefers-color-scheme: dark)').matches?'light':'dark',dark:matchMedia('(prefers-color-scheme: dark)').matches?'auto':'light',light:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'auto'})[root.dataset.theme]);
-const dlg=q('dialog'),video=q('video'),frames=['32','37','35','38','16','11','17','18'];
+const dlg=q('dialog'),video=q('dialog video'),frames=['32','37','35','38','16','11','17','18'];
 function art(n){
  let [sheet,pos]=frames[n];
  return '<span class="pic" style="background-image:url('+sheet+'.webp);background-position:'+pos%3*50+'% '+Math.floor(pos/3)*50+'%"></span>'
@@ -42,6 +42,12 @@ const labels=['노란 슈퍼카','마주 선 두 사람','주차장의 낯선 �
 const english=['The yellow coupe','Face to face','The stranger','A floating key','Ice-blue eyes','The car moves','At her fingertips','Between the lines'];
 function hero(d){
  slide=(slide+d+3)%3;
+ const reel=q('#reel');
+ if(reel){
+   reel.hidden=slide!==2;
+   if(slide!==2)reel.pause();
+   else if(!paused&&!dlg.open&&!document.hidden&&reel.getBoundingClientRect().bottom>0)reel.play().catch(()=>{});
+ }
  const film=slide===2;
  q('#heroOpen').innerHTML=(film?'<span class="pic ink"></span>':art(slide?5:4))+'<span class="center">'+(film?'▶':'↗')+'</span><span class="cap"><small>'+tr(film?'수묵 애니메이션':'{lead} 시리즈',film?'Ink animation':'{lead} series')+'</small><strong>'+(film?'Ink Break':titles[0])+'</strong>'+ (film?tr('25초 · 영상 재생','25s · Play film'):(episodes[0].url?tr('EP. 01 · 영상 재생','EP. 01 · Play video'):tr('EP. 01 · 스틸컷 보기','EP. 01 · View stills')))+'</span>';
  q('.controls span').innerHTML=[0,1,2].map(n=>'<i class="'+(n===slide?'active':'')+'"></i>').join('')
@@ -98,9 +104,17 @@ all('.copy').forEach(b=>b.onclick=async()=>{let id=b.parentNode.querySelector('s
 const pause=document.createElement('button');q('.controls').append(pause);
 paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function pauseLabel(){pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('aria-label',paused?tr('자동 넘김 시작','Start slideshow'):tr('자동 넘김 정지','Pause slideshow'))}
-pause.onclick=()=>{paused=!paused;pauseLabel()};
-setInterval(()=>{if(!paused&&!document.hidden&&!dlg.open&&!q('.hero').matches(':hover')&&!q('#heroOpen').matches(':focus'))hero(1)},3500);
+pause.onclick=()=>{paused=!paused;pauseLabel();if(q('#reel')){if(paused)q('#reel').pause();else hero(0)}};
+setInterval(()=>{if(!paused&&!document.hidden&&!dlg.open&&!q('.controls').matches(':hover')&&!q('#heroOpen').matches(':focus'))hero(1)},7200);
 const translations={
+'작품 둘러보기':'Explore films','캐릭터':'Characters','손끝으로 물건을 움직이는 윤설. 힘을 쓰는 순간 갈색 눈동자가 얼음빛으로 바뀐다.':'When Yunseol moves objects with her mind, her brown eyes turn ice blue.',
+'스틸컷 8장 보기 ↗':'Explore 8 stills ↗','윤설':'Yunseol','지하 주차장, 공중에 멈춘 열쇠 하나.':'An underground garage. A key suspended in midair.',
+'작품별로 보는 제작 과정':'Behind the films','기획':'Story','장면 설계':'Visual direction','편집':'Editing',
+'일상의 한 장면에 초능력이 개입하는 순간을 정합니다.':'We choose a moment when the supernatural interrupts everyday life.',
+'캐릭터의 눈빛과 손동작, 소품의 움직임을 스틸컷으로 설계합니다.':'Stills map out glances, gestures and moving objects.',
+'검과 먹물이 부딪히는 장면을 25초 단편의 리듬에 맞춰 잇습니다.':'We cut the clash of sword and ink into a 25-second short.',
+'제작 서비스 준비 중':'Production services coming soon','수묵 애니메이션':'Ink animation','스틸컷':'Stills','단편 보기':'Watch short',
+
 '준비 중입니다.':'Coming soon.','Newtake 크리에이터':'Newtake Creator','윤설 시리즈와 제작 과정을 릴스로 소개합니다.':'Watch Yunseol and behind-the-scenes Reels.',
 '{lead} 시리즈':'{lead} Series','그 외 작품':'Other Works','인스타그램 · 노드팍':'Instagram · Node Park','{lead}':'{lead}','실사 시리즈':'Live-action series','제작 중':'In production',
 '눈동자가 얼음빛으로 변하면 {lead}의 염력이 깨어납니다. 첫 에피소드와 촬영 뒷이야기를 릴스로 선보일 예정입니다.':'When her eyes turn ice blue, {lead} can move objects with her mind. Watch for her first episode and behind-the-scenes Reels.',
