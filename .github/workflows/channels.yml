@@ -25,6 +25,18 @@ jobs:
       - name: Instagram token unavailable
         if: steps.instagram.outputs.available != 'true'
         run: echo "::warning::IG_ACCESS_TOKEN is unavailable"
+      - name: Check X settings
+        id: xconfig
+        env:
+          TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo 'configured=true' >> "$GITHUB_OUTPUT"; fi
+      - name: X token missing
+        if: steps.xconfig.outputs.configured != 'true'
+        run: echo 'Add X_BEARER_TOKEN to enable X metrics'
+      - name: X API disabled
+        if: vars.ENABLE_X != 'true'
+        run: echo 'X API requests are disabled'
       - uses: actions/checkout@v4
       - name: Refresh public metrics and episode links
         env:
