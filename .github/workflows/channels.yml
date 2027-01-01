@@ -37,6 +37,15 @@ jobs:
       - name: X API disabled
         if: vars.ENABLE_X != 'true'
         run: echo 'X API requests are disabled'
+      - name: Check Facebook Page token
+        id: fbconfig
+        env:
+          TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo 'configured=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Facebook token missing
+        if: steps.fbconfig.outputs.configured != 'true'
+        run: echo 'Facebook Page sync awaits META_PAGE_TOKEN'
       - uses: actions/checkout@v4
       - name: Refresh public metrics and episode links
         env:
